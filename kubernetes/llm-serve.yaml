@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-serve
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-serve
+  template:
+    metadata:
+      labels:
+        app: llm-serve
+    spec:
+      containers:
+      - name: llm-serve
+        image: llm-serve:local
+        imagePullPolicy: IfNotPresent   # use the locally-loaded image (kind load), don't pull from a registry
+        ports:
+        - containerPort: 8000
+        readinessProbe:                 # don't mark the pod Ready until the model has loaded and / responds
+          httpGet:
+            path: /
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:                      # guardrails: request what it needs, cap what it can take (learned this the hard way via OOM)
+          requests:
+            memory: "2Gi"
+            cpu: "1"
+          limits:
+            memory: "4Gi"
+            cpu: "2"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-serve
+spec:
+  selector:
+    app: llm-serve                      # routes to pods carrying this label
+  ports:
+  - port: 8000
+    targetPort: 8000
